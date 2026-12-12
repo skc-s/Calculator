@@ -1,0 +1,885 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<meta name="description" content="Simple scientific calculator with history, keyboard input and 12 display languages." />
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#e9edf1" />
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#101318" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<link rel="icon" href="icons/icon-192.png" />
+<title>高性能計算機</title>
+<style>
+  :root{
+    color-scheme: light dark;
+    --bg:#e9edf1; --card:#ffffff; --ink:#171b21; --muted:#66707c;
+    --key:#f2f4f7; --key-hover:#e4e9ef; --key-active:#d6dee7;
+    --op:#e3ebf7; --op-ink:#1d4f9c; --sci:#eef1f5; --sci-ink:#3c4654;
+    --accent:#1668dc; --accent-ink:#ffffff; --danger:#c62f3b; --danger-bg:#fbe9eb;
+    --line:#d9dfe7; --shadow:0 18px 44px rgba(23,32,48,.13);
+    --focus:#1668dc;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#101318; --card:#1a1f27; --ink:#f2f5f9; --muted:#9aa6b4;
+      --key:#242b36; --key-hover:#2c3542; --key-active:#384453;
+      --op:#24364f; --op-ink:#9ec3f5; --sci:#20262f; --sci-ink:#c3ccd8;
+      --accent:#2f7de8; --danger:#ff8a94; --danger-bg:#3a2329;
+      --line:#313a47; --shadow:0 18px 44px rgba(0,0,0,.42); --focus:#7db3f7;
+    }
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0}
+  body{
+    background:var(--bg); color:var(--ink);
+    font-family:system-ui,-apple-system,"Segoe UI","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;
+    min-height:100dvh;
+    padding:max(14px, env(safe-area-inset-top)) 14px max(18px, env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+    display:flex; justify-content:center; align-items:flex-start;
+  }
+  button,select{font:inherit; color:inherit}
+  button{cursor:pointer; border:0; background:none}
+  button:focus-visible,select:focus-visible{outline:3px solid var(--focus); outline-offset:2px}
+  .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+  .calc{width:100%; max-width:480px; background:var(--card); border:1px solid var(--line);
+    border-radius:24px; box-shadow:var(--shadow); padding:16px}
+
+  /* toolbar */
+  .toolbar{display:flex; align-items:center; gap:8px; flex-wrap:wrap}
+  .toolbar .spacer{flex:1}
+  select.lang{
+    min-height:40px; max-width:158px; border:1px solid var(--line); border-radius:11px;
+    background:var(--key); padding:0 30px 0 12px; font-size:14px; font-weight:600;
+  }
+  .tool-btn{
+    min-height:40px; padding:0 13px; border-radius:11px; background:var(--key);
+    font-size:14px; font-weight:600; display:inline-flex; align-items:center; gap:6px;
+  }
+  .tool-btn:hover{background:var(--key-hover)}
+  .tool-btn:active{background:var(--key-active)}
+  .tool-btn svg{width:16px;height:16px;flex:none}
+
+  /* display */
+  .display{padding:22px 6px 14px; text-align:right; min-height:118px;
+    display:flex; flex-direction:column; justify-content:flex-end; gap:4px}
+  .expr-line{
+    direction:ltr; unicode-bidi:plaintext; color:var(--muted); font-size:19px; line-height:1.35;
+    min-height:26px; overflow-x:auto; white-space:nowrap; scrollbar-width:none;
+    font-variant-numeric:tabular-nums; word-break:normal;
+  }
+  .expr-line::-webkit-scrollbar{display:none}
+  .result-line{
+    direction:ltr; unicode-bidi:plaintext; font-size:52px; font-weight:650; line-height:1.12;
+    overflow-x:auto; white-space:nowrap; scrollbar-width:none; font-variant-numeric:tabular-nums;
+    letter-spacing:-.01em;
+  }
+  .result-line::-webkit-scrollbar{display:none}
+  .result-line.mid{font-size:40px}
+  .result-line.small{font-size:30px}
+  .result-line.error{color:var(--danger); font-size:34px}
+  .preview-line{color:var(--muted); font-size:16px; min-height:21px; direction:ltr;
+    font-variant-numeric:tabular-nums; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+
+  /* controls row */
+  .controls{display:flex; align-items:center; justify-content:space-between; gap:10px; margin:2px 0 10px}
+  .fx-btn{min-height:38px; padding:0 12px; border-radius:10px; font-size:14px; font-weight:650;
+    color:var(--op-ink); background:var(--op)}
+  .fx-btn[aria-expanded="false"]{background:var(--key); color:var(--muted)}
+  .segmented{display:flex; background:var(--key); border-radius:10px; padding:3px; gap:2px}
+  .segmented button{min-height:32px; min-width:58px; padding:0 10px; border-radius:8px;
+    font-size:13px; font-weight:700; color:var(--muted); letter-spacing:.04em}
+  .segmented button[aria-pressed="true"]{background:var(--card); color:var(--ink);
+    box-shadow:0 1px 4px rgba(0,0,0,.16)}
+
+  /* keypads */
+  .pad{direction:ltr; display:grid; gap:8px}
+  .pad-sci{grid-template-columns:repeat(5,1fr); margin-bottom:10px}
+  .pad-sci[hidden]{display:none}
+  .pad-main{grid-template-columns:repeat(4,1fr)}
+  .key{
+    min-height:58px; border-radius:15px; background:var(--key);
+    font-size:24px; font-weight:600; font-variant-numeric:tabular-nums;
+    display:flex; align-items:center; justify-content:center; user-select:none;
+    transition:background .08s ease, transform .05s ease; touch-action:manipulation;
+  }
+  .key:hover{background:var(--key-hover)}
+  .key:active{background:var(--key-active); transform:scale(.97)}
+  .key.op{background:var(--op); color:var(--op-ink); font-size:26px}
+  .key.op:hover{filter:brightness(.97)}
+  .key.clear{background:var(--danger-bg); color:var(--danger)}
+  .key.equals{background:var(--accent); color:var(--accent-ink); font-size:28px}
+  .key.equals:hover{filter:brightness(1.07)}
+  .key.sci{min-height:46px; border-radius:12px; background:var(--sci); color:var(--sci-ink);
+    font-size:16px; font-weight:650}
+  .key.sci:hover{background:var(--key-hover)}
+  .key sup{font-size:.62em; margin-inline-start:1px}
+  @media (prefers-reduced-motion: reduce){ .key{transition:none} .key:active{transform:none} }
+
+  .hint{margin:13px 2px 0; color:var(--muted); font-size:12.5px; text-align:center; line-height:1.5}
+  @media (max-width:560px){ .hint{display:none} }
+
+  /* history drawer */
+  .backdrop{position:fixed; inset:0; background:rgba(10,14,20,.44); opacity:0; pointer-events:none;
+    transition:opacity .18s ease; z-index:20}
+  .backdrop.open{opacity:1; pointer-events:auto}
+  .drawer{
+    position:fixed; top:0; bottom:0; inset-inline-end:0; z-index:21; width:min(350px,88vw);
+    background:var(--card); color:var(--ink); box-shadow:var(--shadow);
+    transform:translateX(105%); transition:transform .2s ease;
+    display:flex; flex-direction:column;
+    padding:max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+  }
+  [dir="rtl"] .drawer{transform:translateX(-105%)}
+  .drawer.open{transform:translateX(0)}
+  @media (prefers-reduced-motion: reduce){ .drawer,.backdrop{transition:none} }
+  .drawer-head{display:flex; align-items:center; gap:8px; margin-bottom:8px}
+  .drawer-head h2{font-size:18px; margin:0; flex:1}
+  .icon-btn{min-width:40px; min-height:40px; border-radius:10px; background:var(--key);
+    font-size:17px; display:inline-flex; align-items:center; justify-content:center; padding:0 10px}
+  .history-list{flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:4px; padding:4px 0}
+  .history-item{
+    text-align:end; direction:ltr; padding:11px 12px; border-radius:12px; min-height:52px; width:100%;
+  }
+  .history-item:hover{background:var(--key)}
+  .history-item .h-expr{display:block; color:var(--muted); font-size:14px; overflow:hidden;
+    text-overflow:ellipsis; white-space:nowrap; font-variant-numeric:tabular-nums}
+  .history-item .h-result{display:block; font-size:21px; font-weight:650; font-variant-numeric:tabular-nums;
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .history-empty{color:var(--muted); text-align:center; padding:38px 10px; font-size:15px; line-height:1.6}
+  .history-note{color:var(--muted); font-size:12.5px; text-align:center; margin:6px 0 10px}
+  .clear-history{min-height:44px; border-radius:12px; background:var(--danger-bg); color:var(--danger);
+    font-weight:650; font-size:15px; width:100%}
+  .clear-history[hidden]{display:none}
+
+  .toast{
+    position:fixed; left:50%; bottom:calc(22px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    transform:translate(-50%,16px); background:var(--ink); color:var(--card);
+    padding:11px 18px; border-radius:999px; font-size:14.5px; font-weight:600;
+    opacity:0; pointer-events:none; transition:opacity .18s ease, transform .18s ease; z-index:30;
+    max-width:88vw; text-align:center;
+  }
+  .toast.show{opacity:1; transform:translate(-50%,0)}
+  @media (prefers-reduced-motion: reduce){ .toast{transition:none} }
+
+  @media (max-width:560px){
+    .toolbar{flex-wrap:nowrap}
+    select.lang{max-width:132px; min-width:0; flex:0 1 auto}
+    .tool-btn{padding:0 11px; white-space:nowrap}
+    #copyBtn span{display:none}
+    #copyBtn{padding:0 12px}
+  }
+  @media (max-width:380px){
+    body{padding-left:8px; padding-right:8px}
+    .calc{padding:12px; border-radius:20px}
+    .key{min-height:54px; font-size:22px}
+    .result-line{font-size:44px}
+    .result-line.mid{font-size:34px}
+    select.lang{max-width:128px}
+  }
+</style>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("./service-worker.js").catch(function(){});});}</script>
+</head>
+<body>
+<main class="calc">
+  <div class="toolbar">
+    <label class="sr-only" for="langSelect" data-i18n="language">表示言語</label>
+    <select class="lang" id="langSelect" aria-label="Language">
+      <option value="ja">日本語</option>
+      <option value="en">English</option>
+      <option value="es">Español</option>
+      <option value="fr">Français</option>
+      <option value="de">Deutsch</option>
+      <option value="pt">Português</option>
+      <option value="it">Italiano</option>
+      <option value="ru">Русский</option>
+      <option value="zh">中文</option>
+      <option value="ko">한국어</option>
+      <option value="hi">हिन्दी</option>
+      <option value="ar">العربية</option>
+    </select>
+    <div class="spacer"></div>
+    <button class="tool-btn" id="historyBtn" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 7v5l3.5 2"/></svg>
+      <span data-i18n="history">履歴</span>
+    </button>
+    <button class="tool-btn" id="copyBtn" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span data-i18n="copy">コピー</span>
+    </button>
+  </div>
+
+  <section class="display" aria-live="polite">
+    <div class="expr-line" id="exprLine">0</div>
+    <div class="result-line" id="resultLine">0</div>
+    <div class="preview-line" id="previewLine"></div>
+  </section>
+
+  <div class="controls">
+    <button class="fx-btn" id="fxBtn" type="button" aria-expanded="true" aria-controls="sciPad">
+      ƒx&nbsp;<span data-i18n="scientific">関数</span>
+    </button>
+    <div class="segmented" role="group" id="angleGroup" aria-label="DEG / RAD">
+      <button type="button" id="degBtn" aria-pressed="true">DEG</button>
+      <button type="button" id="radBtn" aria-pressed="false">RAD</button>
+    </div>
+  </div>
+
+  <div class="pad pad-sci" id="sciPad">
+    <button class="key sci" type="button" data-fn="sin">sin</button>
+    <button class="key sci" type="button" data-fn="cos">cos</button>
+    <button class="key sci" type="button" data-fn="tan">tan</button>
+    <button class="key sci" type="button" data-const="π">π</button>
+    <button class="key sci" type="button" data-const="e">e</button>
+
+    <button class="key sci" type="button" data-fn="ln">ln</button>
+    <button class="key sci" type="button" data-fn="log">log</button>
+    <button class="key sci" type="button" data-fn="sqrt">√</button>
+    <button class="key sci" type="button" data-action="square">x<sup>2</sup></button>
+    <button class="key sci" type="button" data-op="^">x<sup>y</sup></button>
+
+    <button class="key sci" type="button" data-action="lparen">(</button>
+    <button class="key sci" type="button" data-action="rparen">)</button>
+    <button class="key sci" type="button" data-action="ans">Ans</button>
+    <button class="key sci" type="button" data-action="factorial">x!</button>
+    <button class="key sci" type="button" data-action="reciprocal">x<sup>−1</sup></button>
+  </div>
+
+  <div class="pad pad-main" id="mainPad">
+    <button class="key clear" type="button" data-action="clear" data-i18n-aria="clear">C</button>
+    <button class="key op" type="button" data-action="backspace" data-i18n-aria="delete">⌫</button>
+    <button class="key op" type="button" data-action="percent">%</button>
+    <button class="key op" type="button" data-op="/">÷</button>
+
+    <button class="key" type="button" data-digit="7">7</button>
+    <button class="key" type="button" data-digit="8">8</button>
+    <button class="key" type="button" data-digit="9">9</button>
+    <button class="key op" type="button" data-op="*">×</button>
+
+    <button class="key" type="button" data-digit="4">4</button>
+    <button class="key" type="button" data-digit="5">5</button>
+    <button class="key" type="button" data-digit="6">6</button>
+    <button class="key op" type="button" data-op="-">−</button>
+
+    <button class="key" type="button" data-digit="1">1</button>
+    <button class="key" type="button" data-digit="2">2</button>
+    <button class="key" type="button" data-digit="3">3</button>
+    <button class="key op" type="button" data-op="+">+</button>
+
+    <button class="key" type="button" data-action="negate">±</button>
+    <button class="key" type="button" data-digit="0">0</button>
+    <button class="key" type="button" data-action="dot">.</button>
+    <button class="key equals" type="button" data-action="equals" data-i18n-aria="equals">=</button>
+  </div>
+
+  <p class="hint" data-i18n="keyboard">キーボード入力対応：Enter＝計算、Esc＝クリア、Backspace＝削除</p>
+</main>
+
+<div class="backdrop" id="backdrop"></div>
+<aside class="drawer" id="drawer" aria-hidden="true" aria-labelledby="drawerTitle">
+  <div class="drawer-head">
+    <h2 id="drawerTitle" data-i18n="history">履歴</h2>
+    <button class="icon-btn" id="drawerClose" type="button" data-i18n-aria="close">✕</button>
+  </div>
+  <p class="history-note" data-i18n="historyHint">履歴をタップすると結果を使えます</p>
+  <div class="history-list" id="historyList"></div>
+  <button class="clear-history" id="clearHistoryBtn" type="button" data-i18n="clearHistory">履歴を消去</button>
+</aside>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---------- i18n (12 languages) ---------- */
+  var I18N = {
+    ja:{language:"表示言語",history:"履歴",copy:"コピー",copied:"コピーしました",scientific:"関数",
+      error:"エラー",emptyHistory:"まだ履歴はありません",historyHint:"履歴をタップすると結果を使えます",
+      clearHistory:"履歴を消去",clear:"クリア",delete:"削除",equals:"計算",close:"閉じる",
+      angle:"角度の単位",keyboard:"キーボード入力対応：Enter＝計算、Esc＝クリア、Backspace＝削除"},
+    en:{language:"Language",history:"History",copy:"Copy",copied:"Copied",scientific:"Functions",
+      error:"Error",emptyHistory:"No history yet",historyHint:"Tap an entry to reuse its result",
+      clearHistory:"Clear history",clear:"Clear",delete:"Delete",equals:"Equals",close:"Close",
+      angle:"Angle unit",keyboard:"Keyboard: Enter = calculate, Esc = clear, Backspace = delete"},
+    es:{language:"Idioma",history:"Historial",copy:"Copiar",copied:"Copiado",scientific:"Funciones",
+      error:"Error",emptyHistory:"Aún no hay historial",historyHint:"Toca un elemento para usar su resultado",
+      clearHistory:"Borrar historial",clear:"Borrar",delete:"Eliminar",equals:"Igual",close:"Cerrar",
+      angle:"Unidad de ángulo",keyboard:"Teclado: Enter = calcular, Esc = borrar, Retroceso = eliminar"},
+    fr:{language:"Langue",history:"Historique",copy:"Copier",copied:"Copié",scientific:"Fonctions",
+      error:"Erreur",emptyHistory:"Aucun historique",historyHint:"Touchez un élément pour réutiliser son résultat",
+      clearHistory:"Effacer l'historique",clear:"Effacer",delete:"Supprimer",equals:"Égal",close:"Fermer",
+      angle:"Unité d'angle",keyboard:"Clavier : Entrée = calculer, Échap = effacer, Retour = supprimer"},
+    de:{language:"Sprache",history:"Verlauf",copy:"Kopieren",copied:"Kopiert",scientific:"Funktionen",
+      error:"Fehler",emptyHistory:"Noch kein Verlauf",historyHint:"Tippen, um das Ergebnis zu verwenden",
+      clearHistory:"Verlauf löschen",clear:"Löschen",delete:"Entfernen",equals:"Gleich",close:"Schließen",
+      angle:"Winkeleinheit",keyboard:"Tastatur: Enter = berechnen, Esc = löschen, Rücktaste = entfernen"},
+    pt:{language:"Idioma",history:"Histórico",copy:"Copiar",copied:"Copiado",scientific:"Funções",
+      error:"Erro",emptyHistory:"Sem histórico ainda",historyHint:"Toque num item para usar o resultado",
+      clearHistory:"Limpar histórico",clear:"Limpar",delete:"Apagar",equals:"Igual",close:"Fechar",
+      angle:"Unidade de ângulo",keyboard:"Teclado: Enter = calcular, Esc = limpar, Backspace = apagar"},
+    it:{language:"Lingua",history:"Cronologia",copy:"Copia",copied:"Copiato",scientific:"Funzioni",
+      error:"Errore",emptyHistory:"Nessuna cronologia",historyHint:"Tocca una voce per riusare il risultato",
+      clearHistory:"Cancella cronologia",clear:"Cancella",delete:"Elimina",equals:"Uguale",close:"Chiudi",
+      angle:"Unità angolare",keyboard:"Tastiera: Invio = calcola, Esc = cancella, Backspace = elimina"},
+    ru:{language:"Язык",history:"История",copy:"Копировать",copied:"Скопировано",scientific:"Функции",
+      error:"Ошибка",emptyHistory:"История пуста",historyHint:"Нажмите запись, чтобы использовать результат",
+      clearHistory:"Очистить историю",clear:"Сброс",delete:"Удалить",equals:"Равно",close:"Закрыть",
+      angle:"Единица угла",keyboard:"Клавиатура: Enter = вычислить, Esc = сброс, Backspace = удалить"},
+    zh:{language:"语言",history:"历史记录",copy:"复制",copied:"已复制",scientific:"函数",
+      error:"错误",emptyHistory:"暂无历史记录",historyHint:"点按一条记录即可使用其结果",
+      clearHistory:"清除历史记录",clear:"清除",delete:"删除",equals:"等于",close:"关闭",
+      angle:"角度单位",keyboard:"键盘：Enter＝计算，Esc＝清除，Backspace＝删除"},
+    ko:{language:"언어",history:"기록",copy:"복사",copied:"복사됨",scientific:"함수",
+      error:"오류",emptyHistory:"아직 기록이 없습니다",historyHint:"항목을 누르면 결과를 사용할 수 있습니다",
+      clearHistory:"기록 지우기",clear:"지우기",delete:"삭제",equals:"계산",close:"닫기",
+      angle:"각도 단위",keyboard:"키보드: Enter＝계산, Esc＝지우기, Backspace＝삭제"},
+    hi:{language:"भाषा",history:"इतिहास",copy:"कॉपी",copied:"कॉपी हो गया",scientific:"फ़ंक्शन",
+      error:"त्रुटि",emptyHistory:"अभी कोई इतिहास नहीं",historyHint:"परिणाम उपयोग करने के लिए किसी प्रविष्टि पर टैप करें",
+      clearHistory:"इतिहास साफ़ करें",clear:"साफ़ करें",delete:"हटाएँ",equals:"बराबर",close:"बंद करें",
+      angle:"कोण इकाई",keyboard:"कीबोर्ड: Enter = गणना, Esc = साफ़ करें, Backspace = हटाएँ"},
+    ar:{language:"اللغة",history:"السجل",copy:"نسخ",copied:"تم النسخ",scientific:"الدوال",
+      error:"خطأ",emptyHistory:"لا يوجد سجل بعد",historyHint:"انقر على عنصر لاستخدام نتيجته",
+      clearHistory:"مسح السجل",clear:"مسح",delete:"حذف",equals:"يساوي",close:"إغلاق",
+      angle:"وحدة الزاوية",keyboard:"لوحة المفاتيح: Enter = حساب، Esc = مسح، Backspace = حذف"}
+  };
+  var LOCALES = {ja:"ja-JP",en:"en-US",es:"es-ES",fr:"fr-FR",de:"de-DE",pt:"pt-BR",
+    it:"it-IT",ru:"ru-RU",zh:"zh-CN",ko:"ko-KR",hi:"hi-IN",ar:"ar-EG"};
+
+  function detectLang(){
+    var list = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || "en"];
+    for (var i=0;i<list.length;i++){
+      var code = String(list[i]).toLowerCase().split("-")[0];
+      if (I18N[code]) return code;
+    }
+    return "en";
+  }
+  var lang = detectLang();
+  function t(key){ return (I18N[lang] && I18N[lang][key]) || I18N.en[key] || key; }
+
+  /* ---------- state ---------- */
+  var expr = "";            // internal expression, e.g. "sin(30)+2*π"
+  var evaluated = false;    // showing a committed result
+  var lastExpr = "";        // internal expression that produced the result
+  var ans = null;           // last result (number) or null
+  var angleMode = "deg";    // "deg" | "rad"
+  var history = [];         // {expr, value} newest first, in-memory only
+  var showingError = false;
+
+  /* ---------- elements ---------- */
+  var $ = function(id){ return document.getElementById(id); };
+  var exprLine=$("exprLine"), resultLine=$("resultLine"), previewLine=$("previewLine");
+  var langSelect=$("langSelect"), sciPad=$("sciPad"), fxBtn=$("fxBtn");
+  var degBtn=$("degBtn"), radBtn=$("radBtn"), drawer=$("drawer"), backdrop=$("backdrop");
+  var historyList=$("historyList"), clearHistoryBtn=$("clearHistoryBtn"), toast=$("toast");
+
+  /* ---------- parser ---------- */
+  function tokenize(s){
+    var tokens=[], i=0;
+    while (i<s.length){
+      var c=s[i];
+      if (c===" "){ i++; continue; }
+      if (/[0-9.]/.test(c)){
+        var m=/^(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/.exec(s.slice(i));
+        if(!m) throw new Error("num");
+        tokens.push({type:"num", value:parseFloat(m[0])});
+        i+=m[0].length; continue;
+      }
+      if (c==="π"){ tokens.push({type:"num", value:Math.PI}); i++; continue; }
+      if (/[a-zA-Z]/.test(c)){
+        var w=/^[a-zA-Z]+/.exec(s.slice(i))[0];
+        if (w==="Ans"){ tokens.push({type:"num", value:(ans===null?0:ans)}); }
+        else if (w==="e"){ tokens.push({type:"num", value:Math.E}); }
+        else if (["sin","cos","tan","log","ln","sqrt"].indexOf(w)>=0){ tokens.push({type:"fn", value:w}); }
+        else throw new Error("name");
+        i+=w.length; continue;
+      }
+      if ("+-*/^".indexOf(c)>=0){ tokens.push({type:"op", value:c}); i++; continue; }
+      if (c==="("){ tokens.push({type:"lp"}); i++; continue; }
+      if (c===")"){ tokens.push({type:"rp"}); i++; continue; }
+      if (c==="%"){ tokens.push({type:"pct"}); i++; continue; }
+      if (c==="!"){ tokens.push({type:"fact"}); i++; continue; }
+      throw new Error("char");
+    }
+    return tokens;
+  }
+
+  function gamma(z){ // Lanczos, for factorial of non-integers
+    var p=[0.99999999999980993,676.5203681218851,-1259.1392167224028,771.32342877765313,
+      -176.61502916214059,12.507343278686905,-0.13857109526572012,9.9843695780195716e-6,1.5056327351493116e-7];
+    if (z<0.5) return Math.PI/(Math.sin(Math.PI*z)*gamma(1-z));
+    z-=1;
+    var x=p[0];
+    for (var i=1;i<9;i++) x+=p[i]/(z+i);
+    var t=z+7.5;
+    return Math.sqrt(2*Math.PI)*Math.pow(t,z+0.5)*Math.exp(-t)*x;
+  }
+  function factorial(v){
+    if (v<0 && Math.floor(v)===v) throw new Error("fact");
+    if (v>170) throw new Error("fact");
+    return gamma(v+1);
+  }
+
+  function evaluate(s){
+    var tokens=tokenize(s), pos=0;
+    function peek(){ return tokens[pos]; }
+    function next(){ return tokens[pos++]; }
+    function parseExpr(){
+      var v=parseTerm();
+      while (peek() && peek().type==="op" && (peek().value==="+"||peek().value==="-")){
+        var op=next().value, r=parseTerm();
+        v = op==="+" ? v+r : v-r;
+      }
+      return v;
+    }
+    function startsFactor(tk){
+      return tk && (tk.type==="num"||tk.type==="fn"||tk.type==="lp");
+    }
+    function parseTerm(){
+      var v=parseFactor();
+      for(;;){
+        var tk=peek();
+        if (tk && tk.type==="op" && (tk.value==="*"||tk.value==="/")){
+          next(); var r=parseFactor();
+          if (tk.value==="/"){ if (r===0) throw new Error("div0"); v=v/r; }
+          else v=v*r;
+        } else if (startsFactor(tk)){
+          v=v*parseFactor(); // implicit multiplication: 2π, 3(4), )( 
+        } else break;
+      }
+      return v;
+    }
+    function parseFactor(){
+      var tk=peek();
+      if (tk && tk.type==="op" && (tk.value==="+"||tk.value==="-")){
+        next();
+        var v=parseFactor();
+        return tk.value==="-" ? -v : v;
+      }
+      return parsePower();
+    }
+    function parsePower(){
+      var base=parsePostfix();
+      var tk=peek();
+      if (tk && tk.type==="op" && tk.value==="^"){
+        next();
+        var exp=parseFactor(); // right-associative, allows 2^-2
+        base=Math.pow(base,exp);
+      }
+      return base;
+    }
+    function parsePostfix(){
+      var v=parsePrimary();
+      for(;;){
+        var tk=peek();
+        if (tk && tk.type==="pct"){ next(); v=v/100; }
+        else if (tk && tk.type==="fact"){ next(); v=factorial(v); }
+        else break;
+      }
+      return v;
+    }
+    function parsePrimary(){
+      var tk=next();
+      if (!tk) throw new Error("eof");
+      if (tk.type==="num") return tk.value;
+      if (tk.type==="lp"){
+        var v=parseExpr();
+        if (!peek() || peek().type!=="rp") throw new Error("paren");
+        next(); return v;
+      }
+      if (tk.type==="fn"){
+        if (!peek() || peek().type!=="lp") throw new Error("fnparen");
+        next();
+        var arg=parseExpr();
+        if (!peek() || peek().type!=="rp") throw new Error("paren");
+        next();
+        return applyFn(tk.value, arg);
+      }
+      throw new Error("primary");
+    }
+    function applyFn(name, arg){
+      var a=arg;
+      if (angleMode==="deg" && (name==="sin"||name==="cos"||name==="tan")) a=arg*Math.PI/180;
+      var r;
+      switch(name){
+        case "sin": r=Math.sin(a); break;
+        case "cos": r=Math.cos(a); break;
+        case "tan":
+          if (angleMode==="deg" && Math.abs(((arg%180)+180)%180-90)<1e-12) throw new Error("tan");
+          r=Math.tan(a); break;
+        case "log": if(arg<=0) throw new Error("log"); r=Math.log10(arg); break;
+        case "ln":  if(arg<=0) throw new Error("ln");  r=Math.log(arg); break;
+        case "sqrt": if(arg<0) throw new Error("sqrt"); r=Math.sqrt(arg); break;
+        default: throw new Error("fn");
+      }
+      return r;
+    }
+    var result=parseExpr();
+    if (pos!==tokens.length) throw new Error("trailing");
+    if (typeof result!=="number" || isNaN(result) || !isFinite(result)) throw new Error("range");
+    // snap tiny floating residue, e.g. sin(180°) -> 0
+    if (Math.abs(result)<1e-13) result=0;
+    return result;
+  }
+
+  /* Try to evaluate, tolerating an unfinished expression (trailing operator,
+     unclosed parentheses) so the live preview stays useful while typing. */
+  function tryEvaluate(s){
+    var work=s.replace(/[\s+\-*/^(]+$/,"");
+    if (!work) return null;
+    var open=0, i;
+    for (i=0;i<work.length;i++){ if(work[i]==="(")open++; else if(work[i]===")")open--; }
+    if (open<0) return null;
+    while (open-->0) work+=")";
+    try { return evaluate(work); } catch(e){ return null; }
+  }
+  function isComplete(s){
+    if (!s) return false;
+    if (/[+\-*/^(]$/.test(s)) return false;
+    var open=0;
+    for (var i=0;i<s.length;i++){ if(s[i]==="(")open++; else if(s[i]===")")open--; }
+    return open===0;
+  }
+
+  /* ---------- formatting ---------- */
+  function cleanNumber(v){
+    if (v===0) return 0;
+    return Number(v.toPrecision(12));
+  }
+  function formatValue(v){
+    var c=cleanNumber(v);
+    try{
+      return new Intl.NumberFormat(LOCALES[lang]||"en-US",
+        {maximumSignificantDigits:12, useGrouping:true}).format(c);
+    }catch(e){ return String(c); }
+  }
+  function rawValue(v){ return String(cleanNumber(v)); }
+  function pretty(s){
+    return s.replace(/\^\(-1\)/g,"⁻¹")
+            .replace(/\^2(?![0-9.])/g,"²")
+            .replace(/\*/g,"×").replace(/\//g,"÷").replace(/-/g,"−")
+            .replace(/sqrt\(/g,"√(");
+  }
+
+  /* ---------- rendering ---------- */
+  function render(){
+    showingError=false;
+    resultLine.classList.remove("error");
+    if (evaluated){
+      exprLine.textContent = pretty(lastExpr) + " =";
+      resultLine.textContent = formatValue(ans);
+      previewLine.textContent = "";
+    } else if (!expr){
+      exprLine.textContent = "";
+      resultLine.textContent = "0";
+      previewLine.textContent = "";
+    } else {
+      exprLine.textContent = "";
+      var v=tryEvaluate(expr);
+      if (v!==null && /[+\-*/^%!()πe]|sin|cos|tan|log|ln|sqrt|Ans/.test(expr)){
+        resultLine.textContent = pretty(expr);
+        previewLine.textContent = "= " + formatValue(v);
+      } else {
+        resultLine.textContent = pretty(expr);
+        previewLine.textContent = "";
+      }
+    }
+    var len=resultLine.textContent.length;
+    resultLine.classList.toggle("mid", len>11 && len<=17);
+    resultLine.classList.toggle("small", len>17);
+    exprLine.scrollLeft=exprLine.scrollWidth;
+    resultLine.scrollLeft=resultLine.scrollWidth;
+  }
+  function showError(){
+    showingError=true;
+    resultLine.textContent=t("error");
+    resultLine.classList.add("error");
+    resultLine.classList.remove("mid","small");
+    previewLine.textContent="";
+  }
+
+  /* ---------- input helpers ---------- */
+  function endsWithValue(s){
+    return /[0-9.)%!πe]$/.test(s) || /Ans$/.test(s);
+  }
+  function openBalance(s){
+    var open=0;
+    for (var i=0;i<s.length;i++){ if(s[i]==="(")open++; else if(s[i]===")")open--; }
+    return open;
+  }
+  function startFresh(){ expr=""; evaluated=false; lastExpr=""; }
+
+  function inputDigit(d){
+    if (evaluated) startFresh();
+    expr+=d; render();
+  }
+  function inputDot(){
+    if (evaluated) startFresh();
+    var m=/[0-9.]*$/.exec(expr)[0];
+    if (m.indexOf(".")>=0) return;
+    if (!/[0-9]$/.test(expr)) expr+="0";
+    expr+="."; render();
+  }
+  function inputOperator(op){
+    if (evaluated){ expr=rawValue(ans); evaluated=false; lastExpr=""; }
+    if (!expr){
+      if (op==="-"){ expr="-"; render(); }
+      return;
+    }
+    if (/[(]$/.test(expr)){
+      if (op==="-"){ expr+="-"; render(); }
+      return;
+    }
+    if (/[+\-*/^]$/.test(expr)){
+      // allow a negative exponent/factor: 2×−3, 2^−2
+      if (op==="-" && /[*/^]$/.test(expr)){ expr+="-"; render(); return; }
+      expr=expr.slice(0,-1)+op; render(); return;
+    }
+    expr+=op; render();
+  }
+  function inputValueToken(token){ // constants, Ans, functions, "("
+    if (evaluated) startFresh();
+    if (endsWithValue(expr)) expr+="*";
+    expr+=token; render();
+  }
+  function inputFunction(name){
+    inputValueToken((name==="sqrt" ? "sqrt" : name) + "(");
+  }
+  function inputLParen(){ inputValueToken("("); }
+  function inputRParen(){
+    if (evaluated) return;
+    if (openBalance(expr)>0 && endsWithValue(expr)){ expr+=")"; render(); }
+  }
+  function inputPostfix(sym){ // % or !
+    if (evaluated){ expr=rawValue(ans)+sym; evaluated=false; lastExpr=""; render(); return; }
+    if (endsWithValue(expr)){ expr+=sym; render(); }
+  }
+  function inputSquare(){
+    if (evaluated){ expr=rawValue(ans)+"^2"; evaluated=false; lastExpr=""; render(); return; }
+    if (endsWithValue(expr)){ expr+="^2"; render(); }
+  }
+  function inputReciprocal(){
+    if (evaluated){ expr=rawValue(ans)+"^(-1)"; evaluated=false; lastExpr=""; render(); return; }
+    if (endsWithValue(expr)){ expr+="^(-1)"; render(); }
+  }
+  function inputNegate(){
+    if (evaluated){
+      ans=-ans; lastExpr="-("+lastExpr+")"; render(); return;
+    }
+    if (!expr){ expr="-"; render(); return; }
+    if (expr==="-"){ expr=""; render(); return; }
+    var m=/(\d+\.?\d*|\.\d+)$/.exec(expr);
+    if (m){
+      var before=expr.slice(0, expr.length-m[0].length);
+      var prev=before.slice(-1), prev2=before.slice(-2,-1);
+      if (prev==="-" && (before.length===1 || /[+\-*/^(]/.test(prev2))){
+        expr=before.slice(0,-1)+m[0];               // remove unary minus
+      } else if (prev==="+" ){
+        expr=before.slice(0,-1)+"-"+m[0];           // 5+3 -> 5-3
+      } else if (prev==="-"){
+        expr=before.slice(0,-1)+"+"+m[0];           // 5-3 -> 5+3
+      } else {
+        expr=before+"-"+m[0];
+      }
+      render(); return;
+    }
+    if (endsWithValue(expr)){ expr="-("+expr+")"; render(); }
+  }
+  function backspace(){
+    if (evaluated){
+      expr=lastExpr; evaluated=false; lastExpr="";
+    }
+    var fn=/(sin|cos|tan|log|ln|sqrt)\($/.exec(expr);
+    if (fn) expr=expr.slice(0, expr.length-fn[0].length);
+    else if (/Ans$/.test(expr)) expr=expr.slice(0,-3);
+    else if (/\^\(-1\)$/.test(expr)) expr=expr.slice(0,-5);
+    else expr=expr.slice(0,-1);
+    render();
+  }
+  function clearAll(){
+    expr=""; evaluated=false; lastExpr=""; render();
+  }
+  function equals(){
+    if (evaluated || !expr) return;
+    var work=expr.replace(/[\s+\-*/^(]+$/,"");
+    if (!work) return;
+    var open=openBalance(work);
+    if (open<0){ showError(); return; }
+    var closed=work;
+    while (open-->0) closed+=")";
+    var v;
+    try { v=evaluate(closed); }
+    catch(e){ exprLine.textContent=pretty(expr); showError(); return; }
+    ans=v; lastExpr=closed; evaluated=true; expr=rawValue(v);
+    history.unshift({expr:closed, value:v});
+    if (history.length>100) history.length=100;
+    renderHistory();
+    render();
+  }
+
+  /* ---------- history ---------- */
+  function renderHistory(){
+    historyList.innerHTML="";
+    clearHistoryBtn.hidden = history.length===0;
+    if (!history.length){
+      var empty=document.createElement("div");
+      empty.className="history-empty";
+      empty.textContent=t("emptyHistory");
+      historyList.appendChild(empty);
+      return;
+    }
+    history.forEach(function(item){
+      var btn=document.createElement("button");
+      btn.type="button"; btn.className="history-item";
+      var e=document.createElement("span"); e.className="h-expr";
+      e.textContent=pretty(item.expr)+" =";
+      var r=document.createElement("span"); r.className="h-result";
+      r.textContent=formatValue(item.value);
+      btn.appendChild(e); btn.appendChild(r);
+      btn.addEventListener("click", function(){
+        var raw=rawValue(item.value);
+        if (evaluated) startFresh();
+        if (endsWithValue(expr)) expr+="*";
+        // parenthesise negatives so they bind correctly after an operator
+        expr += (item.value<0 && expr && !/[(+\-*/^]$/.test(expr.slice(0,-1))) ? "("+raw+")" : raw;
+        closeDrawer();
+        render();
+      });
+      historyList.appendChild(btn);
+    });
+  }
+  function openDrawer(){
+    renderHistory();
+    drawer.classList.add("open"); backdrop.classList.add("open");
+    drawer.setAttribute("aria-hidden","false");
+    $("drawerClose").focus();
+  }
+  function closeDrawer(){
+    drawer.classList.remove("open"); backdrop.classList.remove("open");
+    drawer.setAttribute("aria-hidden","true");
+  }
+
+  /* ---------- copy ---------- */
+  var toastTimer=null;
+  function showToast(msg){
+    toast.textContent=msg;
+    toast.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer=setTimeout(function(){ toast.classList.remove("show"); }, 1600);
+  }
+  function copyResult(){
+    var text=null;
+    if (evaluated && ans!==null) text=rawValue(ans);
+    else {
+      var v=expr ? tryEvaluate(expr) : null;
+      text = v!==null ? rawValue(v) : (expr || "0");
+    }
+    function done(){ showToast(t("copied") + "  " + text); }
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(done, function(){ fallbackCopy(text); done(); });
+    } else { fallbackCopy(text); done(); }
+  }
+  function fallbackCopy(text){
+    var ta=document.createElement("textarea");
+    ta.value=text; ta.style.position="fixed"; ta.style.opacity="0";
+    document.body.appendChild(ta); ta.select();
+    try{ document.execCommand("copy"); }catch(e){}
+    document.body.removeChild(ta);
+  }
+
+  /* ---------- language ---------- */
+  function applyLang(code){
+    lang = I18N[code] ? code : "en";
+    document.documentElement.lang = lang;
+    document.documentElement.dir = (lang==="ar") ? "rtl" : "ltr";
+    langSelect.value = lang;
+    langSelect.setAttribute("aria-label", t("language"));
+    $("angleGroup").setAttribute("aria-label", t("angle") + " DEG / RAD");
+    var nodes=document.querySelectorAll("[data-i18n]");
+    for (var i=0;i<nodes.length;i++) nodes[i].textContent=t(nodes[i].getAttribute("data-i18n"));
+    var aria=document.querySelectorAll("[data-i18n-aria]");
+    for (var j=0;j<aria.length;j++) aria[j].setAttribute("aria-label", t(aria[j].getAttribute("data-i18n-aria")));
+    renderHistory();
+    if (showingError) showError(); else render();
+  }
+  langSelect.addEventListener("change", function(){ applyLang(langSelect.value); });
+
+  /* ---------- wiring ---------- */
+  document.querySelectorAll("[data-digit]").forEach(function(b){
+    b.addEventListener("click", function(){ inputDigit(b.getAttribute("data-digit")); });
+  });
+  document.querySelectorAll("[data-op]").forEach(function(b){
+    b.addEventListener("click", function(){ inputOperator(b.getAttribute("data-op")); });
+  });
+  document.querySelectorAll("[data-fn]").forEach(function(b){
+    b.addEventListener("click", function(){ inputFunction(b.getAttribute("data-fn")); });
+  });
+  document.querySelectorAll("[data-const]").forEach(function(b){
+    b.addEventListener("click", function(){ inputValueToken(b.getAttribute("data-const")); });
+  });
+  var actions={
+    clear:clearAll, backspace:backspace, equals:equals, dot:inputDot,
+    percent:function(){ inputPostfix("%"); },
+    factorial:function(){ inputPostfix("!"); },
+    square:inputSquare, reciprocal:inputReciprocal, negate:inputNegate,
+    lparen:inputLParen, rparen:inputRParen,
+    ans:function(){ if (ans!==null) inputValueToken("Ans"); }
+  };
+  document.querySelectorAll("[data-action]").forEach(function(b){
+    b.addEventListener("click", function(){
+      var fn=actions[b.getAttribute("data-action")];
+      if (fn) fn();
+    });
+  });
+
+  fxBtn.addEventListener("click", function(){
+    var open=sciPad.hidden;
+    sciPad.hidden=!open;
+    fxBtn.setAttribute("aria-expanded", String(open));
+  });
+  function setAngle(mode){
+    angleMode=mode;
+    degBtn.setAttribute("aria-pressed", String(mode==="deg"));
+    radBtn.setAttribute("aria-pressed", String(mode==="rad"));
+    if (!evaluated) render();
+  }
+  degBtn.addEventListener("click", function(){ setAngle("deg"); });
+  radBtn.addEventListener("click", function(){ setAngle("rad"); });
+
+  $("historyBtn").addEventListener("click", openDrawer);
+  $("drawerClose").addEventListener("click", closeDrawer);
+  backdrop.addEventListener("click", closeDrawer);
+  clearHistoryBtn.addEventListener("click", function(){
+    history=[]; renderHistory();
+  });
+  $("copyBtn").addEventListener("click", copyResult);
+
+  document.addEventListener("keydown", function(ev){
+    if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    var target=ev.target;
+    if (target && (target.tagName==="SELECT" || target.tagName==="INPUT" || target.tagName==="TEXTAREA")) return;
+    var k=ev.key;
+    if (/^[0-9]$/.test(k)){ inputDigit(k); }
+    else if (k==="." || k===","){ inputDot(); }
+    else if (k==="+"||k==="-"||k==="*"||k==="/"||k==="^"){ inputOperator(k); }
+    else if (k==="("){ inputLParen(); }
+    else if (k===")"){ inputRParen(); }
+    else if (k==="%"){ inputPostfix("%"); }
+    else if (k==="!"){ inputPostfix("!"); }
+    else if (k==="Enter" || k==="="){ ev.preventDefault(); equals(); }
+    else if (k==="Backspace"){ ev.preventDefault(); backspace(); }
+    else if (k==="Escape"){ if (drawer.classList.contains("open")) closeDrawer(); else clearAll(); }
+    else if (k==="Delete"){ clearAll(); }
+    else return;
+  });
+
+  applyLang(lang);
+})();
+</script>
+</body>
+</html>
