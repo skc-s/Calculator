@@ -180,6 +180,12 @@
     .result-line.mid{font-size:34px}
     select.lang{max-width:128px}
   }
+/* Duo (2026-12-16): closed mode pill covers toolbar history/copy
+   buttons at top-right (calc card is full width at 466px; centred
+   and clear in open states). Shift toolbar left 84px when closed. */
+@media(min-width:440px) and (max-width:520px){
+  .toolbar{padding-right:84px}
+}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
