@@ -4,14 +4,19 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light dark" />
-<meta name="description" content="Simple scientific calculator with history, keyboard input and 12 display languages." />
+<meta name="description" content="履歴つきで使いやすい無料の関数電卓。キーボード入力対応、登録不要でブラウザですぐ使えます。Simple scientific calculator with history and keyboard input." />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="電卓 無料｜関数電卓・履歴つき計算機" />
+<meta property="og:description" content="履歴つきで使いやすい無料の関数電卓。キーボード入力対応、登録不要ですぐ使えます。" />
+<meta property="og:url" content="https://skc-s.github.io/Calculator/" />
+<meta name="twitter:card" content="summary" />
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#e9edf1" />
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#101318" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
 <link rel="icon" href="icons/icon-192.png" />
-<title>高性能計算機</title>
+<title>電卓 無料｜関数電卓・履歴つき計算機</title>
 <style>
   :root{
     color-scheme: light dark;
@@ -193,6 +198,7 @@
 </head>
 <body>
 <main class="calc">
+  <div style="margin-bottom:8px"><a href="https://skc-s.github.io/Free-App-Store/" style="font-size:13px;font-weight:bold;color:#2563eb;text-decoration:none">🏠 Free App Store</a></div>
   <div class="toolbar">
     <label class="sr-only" for="langSelect" data-i18n="language">表示言語</label>
     <select class="lang" id="langSelect" aria-label="Language">
@@ -887,5 +893,6 @@
   applyLang(lang);
 })();
 </script>
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "6c8162f326f24eda98be4ffb43134be2"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>
